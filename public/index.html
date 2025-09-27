@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Connect Four Game</title>
+  <style>
+    :root {
+      --cell-size: clamp(35px, 9vh, 70px);
+      --gap-size: clamp(2px, 0.5vh, 5px);
+      --padding-size: clamp(5px, 1vh, 10px);
+      --board-bg: #d0d7df;
+      --cell-bg: rgb(36, 34, 34);
+    }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background-color: #5824c9;
+      margin: 0;
+      padding: clamp(5px, 1vh, 15px);
+      min-height: 100vh;
+      box-sizing: border-box;
+    }
+    #game-board {
+      display: grid;
+      grid-template-columns: repeat(7, var(--cell-size));
+      gap: var(--gap-size);
+      background-color: var(--board-bg);
+      padding: var(--padding-size);
+      border-radius: clamp(5px, 1vh, 10px);
+      max-width: 100%;
+      max-height: 80vh;
+      box-sizing: border-box;
+    }
+    .cell {
+      position: relative; /* For star overlay */
+      width: var(--cell-size);
+      height: var(--cell-size);
+      background-color: var(--cell-bg);
+      border-radius: 50%;
+      cursor: pointer;
+      transition: background-color 0.3s ease;
+      touch-action: manipulation;
+      min-width: 35px;
+      min-height: 35px;
+    }
+    .cell.red { background-color: #0a8a10; }
+    .cell.yellow { background-color: #af1010; }
+    .cell.winner {
+      animation: blink 1s infinite; /* Blinking animation */
+    }
+    .cell.winner::after {
+      content: '★'; /* Star symbol */
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: calc(var(--cell-size) * 0.5); /* Star size scales with cell */
+      color: gold; /* Gold star */
+      text-shadow: 0 0 5px rgba(0, 0, 0, 0.5); /* Shadow for visibility */
+    }
+    @keyframes blink {
+      0% { opacity: 1; }
+      50% { opacity: 0.3; }
+      100% { opacity: 1; }
+    }
+    #status {
+      margin: clamp(5px, 1vh, 15px) 0;
+      font-size: clamp(0.9rem, 2.5vh, 1.5rem);
+      font-weight: 500;
+      color: white;
+    }
+    /* Very small screens (≤400px width) */
+    @media (max-width: 400px) {
+      :root {
+        --cell-size: clamp(30px, 8vh, 45px);
+        --gap-size: clamp(1px, 0.4vh, 3px);
+        --padding-size: clamp(3px, 0.8vh, 6px);
+      }
+      #status { font-size: clamp(0.8rem, 2vh, 1rem); }
+    }
+    /* Small screens (401px-600px width) */
+    @media (min-width: 401px) and (max-width: 600px) {
+      :root {
+        --cell-size: clamp(35px, 8.5vh, 50px);
+        --gap-size: clamp(2px, 0.5vh, 4px);
+        --padding-size: clamp(4px, 0.9vh, 8px);
+      }
+      #status { font-size: clamp(0.9rem, 2.2vh, 1.2rem); }
+    }
+    /* Medium screens (601px-1024px width) */
+    @media (min-width: 601px) and (max-width: 1024px) {
+      :root {
+        --cell-size: clamp(40px, 8vh, 60px);
+        --gap-size: clamp(2px, 0.5vh, 5px);
+        --padding-size: clamp(5px, 1vh, 10px);
+      }
+      #status { font-size: clamp(1rem, 2.5vh, 1.3rem); }
+    }
+    /* Large screens (1025px-1440px width, e.g., laptops) */
+    @media (min-width: 1025px) and (max-width: 1440px) {
+      :root {
+        --cell-size: clamp(70px, 7vh, 65px);
+        --gap-size: clamp(2px, 0.5vh, 5px);
+        --padding-size: clamp(5px, 1vh, 10px);
+      }
+      #status { font-size: clamp(1.1rem, 2vh, 1.4rem); }
+    }
+    /* Ultra-wide screens (>1440px width) */
+    @media (min-width: 1441px) {
+      :root {
+        --cell-size: clamp(50px, 6vh, 70px);
+        --gap-size: clamp(3px, 0.6vh, 6px);
+        --padding-size: clamp(6px, 1.2vh, 12px);
+      }
+      #status { font-size: clamp(1.2rem, 1.8vh, 1.5rem); }
+    }
+    /* Very short screens (height ≤600px) */
+    @media (max-height: 600px) {
+      :root {
+        --cell-size: clamp(30px, 6vh, 50px);
+        --gap-size: clamp(1px, 0.3vh, 3px);
+        --padding-size: clamp(3px, 0.6vh, 6px);
+      }
+      #status { font-size: clamp(0.8rem, 1.8vh, 1rem); }
+    }
+  </style>
+</head>
+<body>
+  <div id="status">Your turn (Red)</div>
+  <div id="game-board"></div>
+  <script type="module">
+    const board = document.getElementById('game-board');
+    const status = document.getElementById('status');
+    let gameOver = false; // Track if the game is over
+
+    for (let i = 0; i < 42; i++) {
+      const cell = document.createElement('div');
+      cell.classList.add('cell');
+      cell.dataset.index = i;
+      cell.addEventListener('click', () => makeMove(i % 7));
+      board.appendChild(cell);
+    }
+
+    let previousBoard = Array(6).fill().map(() => Array(7).fill(null)); // Empty board initially
+
+async function makeMove(col) {
+  if (gameOver) {
+    status.textContent = 'Game Over! Refresh to play again.';
+    return;
+  }
+
+  // === Step 1: Immediately place player's move ===
+  let rowPlaced = -1;
+  for (let row = 5; row >= 0; row--) {
+    if (!previousBoard[row][col]) {
+      previousBoard[row][col] = 'R'; // Player symbol is 'R'
+      rowPlaced = row;
+      break;
+    }
+  }
+
+  if (rowPlaced === -1) {
+    status.textContent = 'Column full! Try another one.';
+    return;
+  }
+
+  updateBoard(previousBoard); // Instantly show player’s move
+
+  // === Step 2: Send move to server ===
+  try {
+    const response = await fetch('/api/move', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ col })
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json();
+      throw new Error(errorData.error || 'Invalid move');
+    }
+
+    const { board: newBoard, winner, winningCells } = await response.json();
+
+    // === Step 3: Delay CPU move rendering by 0.5s ===
+    await new Promise(resolve => setTimeout(resolve, 500));
+    updateBoard(newBoard, winningCells); // Show CPU move
+
+    previousBoard = newBoard;
+
+    if (winner) {
+      gameOver = true;
+      status.textContent = winner === 'draw' ? "It's a draw!" : `${winner} wins!`;
+    } else {
+      status.textContent = 'Your turn (Red)';
+    }
+
+  } catch (error) {
+    console.error('Move error:', error);
+    status.textContent = error.message;
+  }
+}
+
+
+    function updateBoard(board, winningCells = []) {
+      const cells = document.querySelectorAll('.cell');
+      cells.forEach((cell, i) => {
+        const row = Math.floor(i / 7);
+        const col = i % 7;
+        cell.className = 'cell'; // Reset classes
+        if (board[row][col] === 1) cell.classList.add('red');
+        else if (board[row][col] === 2) cell.classList.add('yellow');
+        // Add winner class to winning cells
+        if (winningCells.includes(i)) {
+          cell.classList.add('winner');
+        }
+      });
+    }
+
+    async function resetGameOnLoad() {
+      try {
+        const response = await fetch('/api/reset');
+        const { board: newBoard } = await response.json();
+        updateBoard(newBoard);
+        gameOver = false;
+        status.textContent = 'Your turn (Red)';
+      } catch (error) {
+        console.error('Reset error on load:', error);
+        status.textContent = 'Error resetting game';
+      }
+    }
+
+    resetGameOnLoad();
+  </script>
+</body>
+</html>
